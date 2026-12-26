@@ -1,0 +1,20 @@
+{
+  "dependencies": {
+    "@types/node": "^24.19.5",
+    "csv-parse": "^5.6.0",
+    "electron": "^42.11.18",
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.12",
+    "tldts": "^7.6.9",
+    "typescript": "^5.9.3",
+    "vue": "^3.5.47"
+  },
+  "scripts": {
+    "test": "node --test tests/core.test.cjs tests/recovery.test.cjs tests/matrix.test.cjs",
+    "build": "node build.cjs",
+    "dist": "nsis\\Bin\\makensis.exe /V3 setup.nsi"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.3"
+  }
+}

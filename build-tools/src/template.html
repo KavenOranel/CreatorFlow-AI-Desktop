@@ -1,0 +1,49 @@
+<nav><button class="brand" @click="go('创作工坊')"><b class="logo">▶</b>CreatorFlow</button><span class="sub">商品　→　方向　→　脚本</span><div class="grow"></div>
+<button v-for="p in ['创作工坊','素材列表','爆款发现','爆款潜力预测','商品库','方案库','平台账号','发布中心','创作者画像','模型中心']" :class="{active:page===p}" @click="go(p)">{{p}}</button><button class="primary" @click="open()" :disabled="busy">＋ 新建对话</button></nav>
+<div class="notice" v-if="notice">{{notice}}</div>
+<div class="desk" v-if="page==='创作工坊'">
+<aside><div class="line"><strong>对话历史</strong><small>{{db.history.length}} 个方案</small></div>
+<input v-model="search" placeholder="搜索商品 / 对话">
+<div class="scroll grow"><button v-for="p in history" class="item" :class="{selected:current?.date===p.date}" @click="open(p)" :disabled="busy"><b class="tube"></b><div><strong>{{p.product.name}}</strong><span>{{p.brief}}</span><small>{{p.source==='示例方案'?'示例方案':new Date(p.date).toLocaleDateString()}}　·　{{p.duration}} 秒</small></div></button>
+<p v-if="!history.length">没有匹配的对话</p></div>
+<button class="foot" @click="go('模型中心')"><i></i> 本地工作区 <small>v0.1.4</small></button></aside>
+<article><header><strong>{{current?.product.name||'新建创作任务'}}</strong><small>创作工坊　/　{{current?.source||'选择商品并描述需求'}}</small></header>
+<div class="chatlog scroll grow">
+<template v-if="current">
+<div v-if="current.previous" class="muted">上一轮 · {{current.previous}}</div>
+<div class="bubble"><b>＠ {{current.product.name}}</b><div>{{current.brief}}</div></div>
+<div class="process"><div class="line"><strong>创作方案已就绪</strong><small>{{current.source}}</small></div>
+<div v-for="(x,i) in ['整理需求','关联素材','创作方向','分镜脚本','口播自检']" class="step"><i>✓</i><strong>{{x}}</strong>{{[current.duration+' 秒 · '+(current.profile||'未指定画像'),linked.length+' 个本地文件','4 个方向，已选第 '+(current.choice+1)+' 个','4 份脚本 · 每份 3 镜',issues.length?'发现需复核用词':'已扫描基础词表'][i]}}</div></div>
+<div class="reply"><b class="logo">✦</b><div>右侧可切换方向、修改分镜或导出文案。<small>{{current.source==='示例方案'?'这是演示内容，未调用模型。':current.source==='本地模板'?'模板按商品与时长起草，未解析自然语言要求。':current.source}}</small></div></div>
+</template>
+<div v-else class="empty"><b class="logo">✦</b><h2>今天想拍什么？</h2><p>选择商品，告诉我视频拍给谁看、在哪里拍、想突出什么。</p><button @click="go('商品库')">＋ 选择商品</button> <button @click="open(demo)">查看示例</button></div>
+</div>
+<div class="composer"><div class="line"><button @click="go('商品库')">＠ {{product?.name||'选择商品'}}</button><button @click="go('素材列表')">＋ 素材 {{links.length||''}}</button></div>
+<div class="box"><textarea v-model="brief" maxlength="2000" placeholder="描述创作需求，例如冬日通勤，突出真实使用体验…" @keydown.ctrl.enter.prevent="!busy&&generate()"></textarea>
+<div class="line"><select v-model="duration"><option v-for="n in [...new Set([15,30,45,60,90,duration])]" :value="n">{{n}} 秒</option></select><select v-model="ai"><option :value="false">本地模板</option><option :value="true">AI 创作</option></select><button class="primary" id="generate" @click="generate" :disabled="busy">{{busy?'生成中…':ai?'生成方案':'起草方案'}} ↑</button></div></div>
+<small>{{ai?'发送商品、需求、画像及上轮方案至文本模型，可能计费':'本地模板仅套用商品和时长 · Ctrl + Enter 起草'}}</small></div></article>
+<div class="report scroll"><template v-if="current">
+<div class="hero"><div class="line"><b class="tube"></b><div class="grow"><small>创作汇报　 /　 {{current.source}}</small><h2>{{current.product.name}}</h2><span>{{current.product.facts||'待补充商品信息'}}</span></div></div>
+<div class="feature"><small>当前方向　0{{current.choice+1}}</small><strong>{{chosen.title}}</strong>{{chosen.shots[0].line}}</div>
+<div class="stats"><div v-for="(t,i) in ['目标时长','创作方向','分镜脚本','关联素材']">{{t}}<b>{{[current.duration+'s','4 个','4 条',linked.length+' 个'][i]}}</b></div></div></div>
+<div class="tabs"><button v-for="(t,i) in ['创作方向','脚本口播','素材依据','自检','成本']" :class="{on:tab===i||(i===1&&tab===5)}" @click="tab=i">{{t}}</button></div>
+<template v-if="tab===0"><h3>选择创作方向</h3><button class="direction" v-for="(v,i) in current.variants" :class="{picked:i===current.choice}" @click="choose(i)"><b>0{{i+1}}</b><div class="grow"><strong>{{v.title}}</strong>{{v.shots[0].line}}</div>›</button></template>
+<section v-if="tab===1||tab===5"><div class="line"><strong>{{chosen.title}}</strong><button @click="tab===5?(save()&& (tab=1)):(edit(),tab=5)">{{tab===5?'完成编辑':'编辑脚本'}}</button></div>
+<div class="shot" v-for="s in chosen.shots"><b>{{s.time}}</b><template v-if="tab===5"><input v-model="s.visual" @input="save" aria-label="画面"><textarea v-model="s.line" @input="save" aria-label="口播"></textarea></template><template v-else><strong>{{s.visual}}</strong><p>{{s.line}}</p></template></div></section>
+<section v-if="tab===2"><h3>商品事实</h3>{{current.product.facts||'未填写'}}<h3>创作者画像</h3>{{current.profile||'未设置'}}<h3>关联文件</h3><button v-for="a in linked" @click="files('open',a.id)">{{a.name}}</button><p>仅关联本地文件，未分析内容或采集互动数据。</p></section>
+<section v-if="tab===3"><h3>口播自检 · {{script.length}} 字符</h3>{{issues.length?'请复核用词：'+issues.join('、'):'基础词表未命中'}}<p>发布前仍需人工核实商品描述、素材授权与实际拍摄时长。</p></section>
+<section v-if="tab===4"><h3>{{current.source}}</h3>{{current.tokens?current.tokens+' tokens':'未记录模型用量'}}<p>本地模板和示例不调用模型。云端费用以服务商账单为准。</p></section>
+<div class="actions"><button @click="mx.fromStudio">准备发布</button><button @click="assess">评估脚本</button><button @click="files('export',output())">导出方案 TXT</button><button class="dark" @click="video" :disabled="busy">带入视频任务 →</button></div>
+</template><div v-else class="empty"><h2>创作汇报</h2><p>起草后在这里选择方向、编辑分镜和口播。</p></div></div></div>
+<div v-else class="page scroll">
+<div class="line"><h1>{{page}}</h1><button v-if="page==='素材列表'" class="primary" @click="files('import')">＋ 导入本地素材</button><button v-else @click="go('创作工坊')">返回工坊 →</button></div>
+<!--matrix--><!--radar--><template v-if="page==='素材列表'"><p>仅索引本地文件，请确认使用授权。勾选的素材会关联到下一份方案。</p><div class="line"><input v-model="keyword" placeholder="搜索文件名 / 商品 / 标签"><select v-model="filter"><option v-for="t in ['全部','视频','图片','音频']">{{t}}</option></select><button class="dark" @click="go('创作工坊')">回到工坊 ({{links.length}})</button></div>
+<h3>共 {{media.length}} 条素材</h3><div class="grid"><section v-for="a in media" :key="a.id"><button class="poster" @click="files('open',a.id)"><img v-if="a.thumb" :src="a.thumb"><span>{{a.type}}</span></button><p>{{a.name}}</p><input v-model="db.tags[a.id]" placeholder="商品 / 标签" @change="save"><div class="line"><label><input type="checkbox" v-model="links" :value="a.id"> 关联</label><button @click="files('remove',a.id);links=links.filter(x=>x!==a.id)">移出列表</button></div></section></div>
+<div class="empty" v-if="!media.length">暂无匹配素材，可导入本地视频、图片或音频。</div></template>
+<template v-if="page==='商品库'"><section><h3>添加商品</h3><input placeholder="商品名称" v-model.trim="draft.name"><textarea placeholder="填写已核实的规格、卖点和使用场景" v-model.trim="draft.facts"></textarea><button class="primary" :disabled="!draft.name" @click="add">保存并开始创作</button></section>
+<button class="direction" v-for="p in [...db.products,sample]" @click="pick(p)"><b class="tube"></b><div class="grow"><strong>{{p.name}} {{p===sample?'· 示例':''}}</strong>{{p.facts}}</div>选用 →</button></template>
+<template v-if="page==='方案库'"><p>共 {{db.history.length}} 份本地方案</p><button class="direction" v-for="p in db.history" @click="open(p)"><div class="grow"><strong>{{p.product.name}} · {{p.variants[p.choice].title}}</strong>{{p.brief}}</div>{{p.source}} →</button></template>
+<section v-if="page==='创作者画像'"><h3>创作领域、受众和表达习惯</h3><textarea v-model="db.profile" placeholder="例如，美妆测评，面向通勤人群，口语化，避免夸张承诺"></textarea><button class="primary" @click="save()&&toast('已保存，下一次 AI 创作将使用此画像')">保存画像</button></section>
+<template v-if="page==='模型中心'"><button @click="view='搜索与数据源';go('爆款发现')">搜索与数据源</button><!--settings--></template></div>
+
+

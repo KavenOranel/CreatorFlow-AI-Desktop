@@ -1,0 +1,20 @@
+<main class="settings" v-if="f.kind"><div class="tabs"><button v-for="k in kinds" :class="{on:k===f.kind}" :disabled="busy" @click="select(k)">{{k}}{{row(k)?.saved?" ✓":""}}</button></div><header>模型中心 · 调用可能产生费用 <em>{{state.rows.length}} / 6 已配置</em></header>
+<h1>{{f.kind}}{{kinds.indexOf(f.kind)<4?'模型':''}}</h1>
+<section><div class="pair"><label>服务商<select v-model="f.provider" @change="preset"><option v-for="(_,p) in presets">{{p}}</option></select></label>
+<label>模型 ID<input id="model" v-model.trim="f.model" placeholder="填写模型或接入点 ID"></label></div>
+<label>服务地址<input id="endpoint" v-model.trim="f.endpoint" placeholder="https://"></label>
+<label>API Key　<small>{{state.secure?'Windows 本地加密':'加密不可用'}}</small>
+<input id="key" type="password" autocomplete="off" :disabled="f.clear" v-model.trim="f.key" :placeholder="f.saved?'已保存，留空保留原密钥':'可稍后填写'"></label>
+<label v-if="f.saved"><input type="checkbox" v-model="f.clear"> 清除已保存密钥</label>
+<button class="primary" id="save" :disabled="busy" @click="modelRun('save')">保存配置</button>
+<button v-if="f.kind==='文本'" :disabled="busy||dirty" @click="modelRun('test')">测试连接</button>
+<small v-if="!['文本','视频'].includes(f.kind)">仅保存配置</small>
+</section>
+<p :class="{error:err}" v-if="msg||busy">{{busy?'处理中…':msg}}</p>
+<section v-if="f.kind==='文本'||f.kind==='视频'">
+<strong>{{f.kind==='文本'?'创作助手 · Chat Completions':'异步任务 · 火山方舟兼容接口'}}</strong>
+<div class="line"><input v-model.trim="f.prompt" placeholder="输入提示词，调用服务可能产生费用"><button :disabled="busy||dirty||!f.prompt" @click="modelRun('send')">{{f.kind==='文本'?'发送':'提交任务'}}</button></div>
+<div class="line" v-if="f.kind==='视频'"><input v-model.trim="f.id" placeholder="任务 ID"><button :disabled="busy||dirty||!f.id" @click="modelRun('query')">查询状态</button></div>
+</section><small>本地数据　{{state.root}}</small></main>
+
+

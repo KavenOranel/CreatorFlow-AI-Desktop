@@ -1,0 +1,40 @@
+<div class="radar matrix" v-if="page==='平台账号'||page==='发布中心'">
+<div class="hero"><div class="bar"><strong>{{page==='平台账号'?'账号矩阵':'多账号辅助发布'}}</strong><div class="grow"></div>
+<button v-if="page==='平台账号'" @click="mx.edit()">＋ 添加账号</button>
+<button v-else @click="go('平台账号')">管理账号</button>
+<button v-if="page==='平台账号'" @click="mx.compose()">发布中心 →</button></div>
+<div class="stats"><div>已建档平台<b>{{new Set(mx.m.accounts.map(a=>a.platform)).size}}</b></div><div>启用账号<b>{{mx.m.accounts.filter(a=>!a.disabled).length}}</b></div><div>账号分组<b>{{mx.groups.length}}</b></div><div>待发布任务<b>{{mx.m.jobs.filter(j=>j.status==='待发布').length}}</b></div></div></div>
+<section v-if="page==='平台账号'&&mx.form"><h3>{{mx.form.id?'编辑账号':'添加矩阵账号'}}</h3>
+<div class="fields"><label>平台<select :disabled="!!mx.form.id" v-model="mx.form.platform"><option v-for="p in mx.m.platforms">{{p}}</option></select></label>
+<label>平台账号 ID<input v-model.trim="mx.form.uid" :disabled="!!mx.form.id" placeholder="唯一 ID，勿填密码" maxlength="100"></label>
+<label>账号名称<input v-model.trim="mx.form.name" maxlength="60" placeholder="例如，好物测评二号"></label>
+<label>分组<input list="teams" v-model.trim="mx.form.group" maxlength="40" placeholder="输入或选择分组"><datalist id="teams"><option v-for="g in mx.groups">{{g}}</option></datalist></label></div>
+<input v-model="mx.form.style" maxlength="500" placeholder="账号定位、受众和表达风格，用于 AI 差异化文案">
+<div class="bar"><button class="primary" @click="mx.save">保存账号</button><button @click="mx.form=null">取消</button></div></section>
+<div class="tabs" v-if="page==='发布中心'"><button v-for="t in ['准备发布','任务记录']" :class="{on:mx.mode===t}" @click="mx.mode=t">{{t}}</button></div>
+<template v-if="page==='平台账号'||mx.mode==='准备发布'">
+<div class="bar"><select v-model="mx.platform"><option value="">全部平台</option><option v-for="p in mx.m.platforms">{{p}}</option></select><select v-model="mx.group"><option value="">全部分组</option><option v-for="g in mx.groups">{{g}}</option></select><input class="grow" v-model="mx.filter" placeholder="搜索账号名称、ID 或定位"><button @click="mx.addAll">选中筛选结果</button><button @click="mx.selected=[]">清空选择</button></div>
+<p>每个账号使用独立登录窗口。建档不代表已登录或获得发布权限，请在平台页面核对实际身份。</p>
+<section v-if="!mx.matches.length">暂无匹配的账号。可在同一平台添加多个不同 ID。 <button @click="go('平台账号');mx.edit()">添加账号</button></section>
+<div class="accountGrid"><section v-for="a in mx.matches" :key="a.id" :class="{picked:mx.selected.includes(a.id)}">
+<div class="bar"><input type="checkbox" :aria-label="a.name" :disabled="a.disabled" :checked="mx.selected.includes(a.id)" @change="$event.target.checked?mx.choose(a):mx.selected=mx.selected.filter(x=>x!==a.id)"><b class="accent">{{a.platform}}</b><strong>{{a.name}}</strong><small>{{a.group}}</small></div>
+<small>ID　{{a.uid}}　·　{{a.disabled?'已停用':'登录状态待核对'}}</small><p>{{a.style||'未填写账号定位'}}</p>
+<div class="bar"><button :disabled="a.disabled" @click="mx.call('portal',{id:a.id})">登录 / 创作中心</button><template v-if="page==='平台账号'"><button @click="mx.edit(a)">编辑</button><button @click="mx.toggle(a)">{{a.disabled?'启用':'停用'}}</button><button @click="mx.logout(a)">清除会话</button></template></div>
+</section></div>
+<button v-if="page==='平台账号'&&mx.targets.length" class="primary" @click="mx.compose">为 {{mx.targets.length}} 个账号准备发布 →</button>
+<template v-if="page==='发布中心'"><section><div class="bar"><button @click="mx.pick('video')">{{mx.video?.name||'选择视频'}}</button><button @click="mx.pick('cover')">{{mx.cover?.name||'选择封面（可选）'}}</button><button v-if="mx.cover" @click="mx.cover=null">取消封面</button><input class="grow" type="datetime-local" v-model="mx.due"></div>
+<small>不填时间则立即进入待发布列表。选择时间仅作本地提醒，需应用运行。视频和封面只记录本机位置。</small>
+<input v-model="mx.title" placeholder="通用标题" maxlength="180"><textarea v-model="mx.body" placeholder="通用简介" maxlength="5000"></textarea><input v-model="mx.tags" placeholder="#话题" maxlength="500">
+<div class="bar"><button @click="mx.apply">将通用文案覆盖到所选账号</button><button :disabled="mx.lock" @click="mx.adapt">AI 逐号适配</button></div></section>
+<h3>发布前核对 · 已选 {{mx.targets.length}} 个账号（含筛选外）</h3>
+<section v-for="a in mx.targets" :key="a.id"><strong>{{a.platform}} / {{a.name}} · {{a.uid}}</strong>
+<input v-model="mx.texts[a.id].title" placeholder="独立标题" maxlength="180"><textarea v-model="mx.texts[a.id].body" maxlength="5000" placeholder="独立简介"></textarea><input v-model="mx.texts[a.id].tags" maxlength="500" placeholder="独立话题"></section>
+<button class="primary" :disabled="mx.lock||!mx.targets.length" @click="mx.queue">批量创建 {{mx.targets.length}} 个任务</button>　不会自动上传或公开发布。</template>
+</template>
+<template v-else><div class="bar"><input class="grow" placeholder="按平台、账号、分组或标题搜索" v-model="mx.search"><select v-model="mx.status"><option value="">全部状态</option><option v-for="t in ['待发布','待提醒','失败','取消','手动确认已发布']">{{t}}</option></select></div>
+<p v-if="!mx.jobs.length">暂无任务。每个目标账号将生成一条独立记录。</p>
+<section v-for="j in mx.jobs" :key="j.id"><div class="bar"><strong>{{j.account.platform}} · {{j.account.name}} / {{j.account.uid}}</strong><b class="accent">{{j.status}}</b><small>{{time(j.created)}}　{{j.due?'计划提醒 '+time(j.due):''}}</small></div>
+<h3>{{j.title}}</h3><p>{{j.body}} {{j.tags}}</p><small>{{j.file}}</small>
+<div class="bar"><button @click="mx.call('copy',{id:j.id})">复制文案</button><button @click="mx.call('locate',{id:j.id})">定位视频</button><button v-if="j.cover" @click="mx.call('locate',{id:j.id,cover:true})">定位封面</button><button class="dark" @click="mx.call('portal',{id:j.account.id})">打开该账号创作中心</button></div>
+<input v-model="j.note" placeholder="作品链接或失败原因，点击下方按钮保存" maxlength="500">
+<div class="bar"><button @click="mx.mark(j,j.status)">保存备注</button><button v-if="j.status!=='手动确认已发布'" @click="mx.mark(j,'手动确认已发布')">手动确认已发布</button><button @click="mx.mark(j,'失败')">标记失败</button><button @click="mx.mark(j,'待发布')">重新排队</button><button @click="mx.mark(j,'取消')">取消任务</button></div></section></template></div>
